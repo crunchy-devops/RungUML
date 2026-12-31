@@ -10,7 +10,7 @@ WORKDIR /app
 RUN addgroup -S runguml && adduser -S -G runguml -u 1001 runguml
 
 COPY package.json package-lock.json* ./
-RUN npm ci --no-audit --no-fund
+RUN if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; else npm install --no-audit --no-fund; fi
 
 COPY tsconfig.json server.ts ./
 COPY src ./src
