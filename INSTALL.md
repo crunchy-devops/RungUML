@@ -145,7 +145,7 @@ cd runguml
 
 ### 2. Configure `.env` (PostgreSQL, Session/2FA, CrowdSec & ngrok)
 ```bash
-cp .env.docker.example .env
+cp .env.example .env
 
 POSTGRES_PW=$(openssl rand -hex 24)
 SESSION_KEY=$(openssl rand -hex 32)
