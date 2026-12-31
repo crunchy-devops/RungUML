@@ -144,8 +144,8 @@ Open `http://localhost:3000`:
 ### Docker Deployment (Frontend + Backend + PostgreSQL with JSONB, TimescaleDB & pgvector)
 See **[INSTALL.md](./INSTALL.md)** for full step-by-step instructions on **Ubuntu (22.04 / 24.04 LTS)** and **AlmaLinux 10**, including Docker Engine setup, firewall/SELinux rules, and extension verification:
 ```bash
-cp .env.docker.example .env
-# Edit .env to set strong POSTGRES_PASSWORD and SESSION_SECRET values
+cp .env.example .env
+# Edit .env to set strong POSTGRES_PASSWORD, SESSION_SECRET, CROWDSEC_BOUNCER_KEY, and NGROK_AUTHTOKEN values
 docker compose up -d --build
 ```
 
