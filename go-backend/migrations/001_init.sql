@@ -1,5 +1,7 @@
--- rungUML PostgreSQL 16 Document Schema (JSONB + GIN Indexes + RBAC)
+-- rungUML PostgreSQL 16 Document Schema (JSONB + GIN Indexes + TimescaleDB + pgvector + RBAC)
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
+CREATE EXTENSION IF NOT EXISTS timescaledb CASCADE;
+CREATE EXTENSION IF NOT EXISTS vector;
 
 CREATE TYPE runguml_role AS ENUM ('owner', 'editor', 'reviewer', 'viewer');
 

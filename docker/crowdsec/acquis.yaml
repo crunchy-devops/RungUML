@@ -1,0 +1,12 @@
+# CrowdSec Log Acquisition for rungUML (Nginx Frontend + Backend Auth/2FA Security Log)
+---
+filenames:
+  - /var/log/nginx/access.log
+  - /var/log/nginx/error.log
+labels:
+  type: nginx
+---
+filenames:
+  - /var/log/runguml/auth.log
+labels:
+  type: runguml-auth

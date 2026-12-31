@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
+@custom-variant warm (&:where(.warm, .warm *));
 
 @layer base {
   :root {
@@ -30,14 +31,88 @@
 }
 
 /* Blueprint dot grid for diagram preview */
-.canvas-grid-light {
+@utility canvas-grid-light {
   background-image: radial-gradient(rgba(15, 23, 42, 0.11) 1px, transparent 1px);
   background-size: 20px 20px;
 }
 
-.canvas-grid-dark {
+@utility canvas-grid-warm {
+  background-image: radial-gradient(rgba(120, 93, 42, 0.22) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+@utility canvas-grid-dark {
   background-image: radial-gradient(rgba(148, 163, 184, 0.16) 1px, transparent 1px);
   background-size: 20px 20px;
+}
+
+/* Yellowish (warm paper) screen theme overrides across workspace surfaces */
+html.warm,
+html.warm body {
+  background-color: #f4ecd2;
+  color: #2c2415;
+}
+
+html.warm .bg-white {
+  background-color: #fbf6e2;
+}
+
+html.warm .bg-\[\#F8F9FA\],
+html.warm .bg-slate-50 {
+  background-color: #f4ecd2;
+}
+
+html.warm .bg-slate-100,
+html.warm .bg-slate-100\/90,
+html.warm .bg-slate-100\/80 {
+  background-color: #ede2be;
+}
+
+html.warm .bg-slate-200\/70 {
+  background-color: #e6d7ae;
+}
+
+html.warm .hover\:bg-slate-50:hover,
+html.warm .hover\:bg-slate-100:hover,
+html.warm .hover\:bg-slate-100\/80:hover,
+html.warm .hover\:bg-slate-200\/70:hover,
+html.warm .hover\:bg-white:hover {
+  background-color: #ede2be;
+}
+
+html.warm .border-slate-200,
+html.warm .border-slate-200\/80,
+html.warm .border-slate-100 {
+  border-color: #dfd0a7;
+}
+
+html.warm .divide-slate-200 > :not(:last-child),
+html.warm .divide-slate-200\/70 > :not(:last-child) {
+  border-color: #dfd0a7;
+}
+
+html.warm .text-slate-900,
+html.warm .text-slate-800 {
+  color: #2c2415;
+}
+
+html.warm .text-slate-700,
+html.warm .text-slate-600 {
+  color: #54462b;
+}
+
+html.warm .text-slate-500,
+html.warm .text-slate-400 {
+  color: #786747;
+}
+
+html.warm .bg-slate-900 {
+  background-color: #3a2f1c;
+}
+
+html.warm .bg-slate-900.text-white,
+html.warm .bg-blue-600.text-white {
+  color: #fffdf5;
 }
 
 /* Thin subtle scrollbars */
@@ -55,6 +130,15 @@
   border-radius: 4px;
 }
 
+html.warm ::-webkit-scrollbar-thumb {
+  background: rgba(120, 93, 42, 0.28);
+}
+
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(100, 116, 139, 0.45);
 }
+
+html.warm ::-webkit-scrollbar-thumb:hover {
+  background: rgba(120, 93, 42, 0.48);
+}
+

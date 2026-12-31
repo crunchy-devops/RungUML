@@ -1,0 +1,24 @@
+# CrowdSec custom parser for rungUML auth/2FA/invite security events
+name: runguml/auth-logs
+description: "Parse failed sign-in, 2FA TOTP/recovery, invite activation, and rate-limit events from rungUML"
+filter: "evt.Parsed.program == 'runguml-auth' || evt.Line.Labels.type == 'runguml-auth'"
+onsuccess: next_stage
+pattern_syntax:
+  RUNGUML_AUTH: '%{TIMESTAMP_ISO8601:timestamp} runguml-auth ip=%{IP:source_ip} event=%{DATA:auth_event} status=%{NUMBER:http_status} route=%{DATA:http_route}'
+nodes:
+  - grok:
+      pattern: '%{RUNGUML_AUTH}'
+      apply_on: Line.Raw
+    statics:
+      - meta: log_type
+        value: runguml_auth_failure
+      - meta: service
+        value: runguml
+      - meta: source_ip
+        expression: evt.Parsed.source_ip
+      - meta: auth_event
+        expression: evt.Parsed.auth_event
+      - meta: http_status
+        expression: evt.Parsed.http_status
+      - meta: http_route
+        expression: evt.Parsed.http_route

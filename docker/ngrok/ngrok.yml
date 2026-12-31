@@ -1,0 +1,17 @@
+# ngrok v3 Agent Configuration for rungUML HTTPS & WebSocket Tunneling
+# NGROK_AUTHTOKEN is supplied automatically from the container environment (.env).
+version: "3"
+
+agent:
+  web_addr: 0.0.0.0:4040
+  log_level: info
+  log_format: logfmt
+
+endpoints:
+  - name: runguml-https
+    # Optional static HTTPS domain (free dev domain or custom domain from ngrok dashboard):
+    # Uncomment and set your reserved domain, or set NGROK_URL in docker-compose command:
+    # url: https://your-reserved-domain.ngrok-free.app
+    upstream:
+      url: http://frontend:8080
+      protocol: http1

@@ -213,7 +213,7 @@ title Agentic CLI Diagram & Document Release Flow
 start
 :Developer or Agent invokes runguml CLI;
 :Authenticate Bearer Token & Resolve RBAC;
-if (PlantUML Syntax Valid?) then (valid)
+if (Diagram Syntax Valid?) then (valid)
   :Persist JSONB Revision & Emit WS Delta;
   :Compile Wordcraft Doc with Embedded Diagrams;
   :Export Markdown & PDF Release Artifacts;

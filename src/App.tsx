@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { LogOut, Moon, Sun, Users } from 'lucide-react';
+import { LogOut, Users } from 'lucide-react';
 import type {
   DiagramDocument,
   DiagramType,
@@ -17,10 +17,25 @@ import { AccessStoragePanel } from './components/AccessStoragePanel.tsx';
 import { AuthModal, type AuthenticatedUser } from './components/AuthModal.tsx';
 
 type NavTab = 'diagrams' | 'documents' | 'cli' | 'access';
+type ScreenTheme = 'white' | 'warm' | 'dark';
+
+const SCREEN_THEME_STORAGE_KEY = 'runguml-screen-theme';
+
+function loadInitialScreenTheme(): ScreenTheme {
+  try {
+    const saved = window.localStorage.getItem(SCREEN_THEME_STORAGE_KEY);
+    if (saved === 'white' || saved === 'warm' || saved === 'dark') {
+      return saved;
+    }
+  } catch {
+    // Ignore storage access errors in restricted iframes
+  }
+  return 'white';
+}
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<NavTab>('diagrams');
-  const [darkMode, setDarkMode] = useState<boolean>(false);
+  const [screenTheme, setScreenTheme] = useState<ScreenTheme>(loadInitialScreenTheme);
   const [loading, setLoading] = useState<boolean>(true);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
 
@@ -59,10 +74,17 @@ export default function App() {
     }
   }, []);
 
-  // Sync Tailwind v4 .dark class on <html>
+  // Sync screen color theme classes (.warm / .dark) on <html>
   useEffect(() => {
-    document.documentElement.classList.toggle('dark', darkMode);
-  }, [darkMode]);
+    const root = document.documentElement;
+    root.classList.toggle('dark', screenTheme === 'dark');
+    root.classList.toggle('warm', screenTheme === 'warm');
+    try {
+      window.localStorage.setItem(SCREEN_THEME_STORAGE_KEY, screenTheme);
+    } catch {
+      // Ignore storage access errors in restricted iframes
+    }
+  }, [screenTheme]);
 
   const fetchWorkspace = useCallback(async () => {
     try {
@@ -470,7 +492,7 @@ export default function App() {
           <span aria-hidden="true">/</span>
           <span className="text-slate-800 dark:text-slate-200 font-medium capitalize">
             {activeTab === 'diagrams'
-              ? 'PlantUML Studio'
+              ? 'Diagram Studio'
               : activeTab === 'documents'
               ? 'Wordcraft Composer'
               : activeTab === 'cli'
@@ -489,14 +511,39 @@ export default function App() {
             <span>{presence.length} live</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => setDarkMode((d) => !d)}
-            aria-label={darkMode ? 'Switch to light theme' : 'Switch to dark theme'}
-            className="p-1.5 rounded text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 transition-colors"
+          <div
+            role="radiogroup"
+            aria-label="Screen color theme"
+            className="inline-flex items-center p-0.5 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-100/90 dark:bg-slate-800/90 shrink-0"
           >
-            {darkMode ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
-          </button>
+            {[
+              { id: 'white' as const, label: 'White', swatchClass: 'bg-[#FFFFFF] border-slate-300' },
+              { id: 'warm' as const, label: 'Yellowish', swatchClass: 'bg-[#F5E7B8] border-amber-400/80' },
+              { id: 'dark' as const, label: 'Dark', swatchClass: 'bg-[#0F172A] border-slate-500' },
+            ].map((opt) => {
+              const selected = screenTheme === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  onClick={() => setScreenTheme(opt.id)}
+                  className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 ${
+                    selected
+                      ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                  }`}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`w-2.5 h-2.5 rounded-full border shrink-0 ${opt.swatchClass}`}
+                  />
+                  <span>{opt.label}</span>
+                </button>
+              );
+            })}
+          </div>
 
           {currentUser ? (
             <div className="flex items-center gap-2 pl-2 border-l border-slate-200 dark:border-slate-700">

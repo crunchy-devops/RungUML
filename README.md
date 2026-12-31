@@ -141,6 +141,14 @@ Open `http://localhost:3000`:
 3. Optionally enable **Require 2FA for Editors & Owners** to enforce multi-user 2FA across the workspace.
 4. Open a second browser window or tab to verify real-time WebSocket presence, diagram editing, and RBAC boundaries.
 
+### Docker Deployment (Frontend + Backend + PostgreSQL with JSONB, TimescaleDB & pgvector)
+See **[INSTALL.md](./INSTALL.md)** for full step-by-step instructions on **Ubuntu (22.04 / 24.04 LTS)** and **AlmaLinux 10**, including Docker Engine setup, firewall/SELinux rules, and extension verification:
+```bash
+cp .env.docker.example .env
+# Edit .env to set strong POSTGRES_PASSWORD and SESSION_SECRET values
+docker compose up -d --build
+```
+
 ### Self-Hosting with Golang + PostgreSQL 16 JSONB
 ```bash
 psql "$POSTGRES_DSN" -f go-backend/migrations/001_init.sql

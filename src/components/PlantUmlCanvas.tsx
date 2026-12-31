@@ -89,7 +89,7 @@ export const PlantUmlCanvas: React.FC<PlantUmlCanvasProps> = ({
           <img
             src={blobUrl}
             alt={parsed.title || slug}
-            className="max-w-full h-auto select-none"
+            className="max-w-full h-auto select-none warm:sepia-[0.12] warm:brightness-[0.985]"
             style={{ maxHeight: 420 }}
           />
         ) : (
@@ -200,7 +200,7 @@ export const PlantUmlCanvas: React.FC<PlantUmlCanvasProps> = ({
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         className={`flex-1 min-h-0 overflow-hidden relative flex items-center justify-center cursor-grab active:cursor-grabbing select-none ${
-          showGrid ? 'canvas-grid-light dark:canvas-grid-dark' : ''
+          showGrid ? 'canvas-grid-light warm:canvas-grid-warm dark:canvas-grid-dark' : ''
         }`}
       >
         <div
@@ -216,7 +216,7 @@ export const PlantUmlCanvas: React.FC<PlantUmlCanvasProps> = ({
               src={blobUrl}
               alt={parsed.title || slug}
               draggable={false}
-              className="max-w-none shadow-sm rounded-lg border border-slate-200/80 dark:border-slate-800"
+              className="max-w-none shadow-sm rounded-lg border border-slate-200/80 warm:border-[#D9C89A] dark:border-slate-800 warm:sepia-[0.14] warm:brightness-[0.985]"
               style={{ width: rendered.width, height: rendered.height }}
             />
           ) : (

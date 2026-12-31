@@ -43,6 +43,7 @@ import {
   verifyTotpCode,
 } from './src/server/totp.ts';
 import { compileDocumentMarkdown, executeCliCommand } from './src/server/cli-engine.ts';
+import { checkCrowdSecIp, isCrowdSecEnabled, logAuthSecurityEvent } from './src/server/crowdsec.ts';
 import { pickUserColor, store } from './src/server/store.ts';
 
 interface AuthContext {
@@ -75,6 +76,10 @@ function markMfaChallengeConsumed(jti: string): boolean {
 }
 
 function getClientIp(req: express.Request): string {
+  const realIp = req.headers['x-real-ip'];
+  if (typeof realIp === 'string' && realIp.trim()) {
+    return realIp.trim();
+  }
   const forwarded = req.headers['x-forwarded-for'];
   if (typeof forwarded === 'string' && forwarded.trim()) {
     return forwarded.split(',')[0].trim();
@@ -82,7 +87,13 @@ function getClientIp(req: express.Request): string {
   return req.socket.remoteAddress || 'unknown';
 }
 
-function sendRateLimitError(res: express.Response, err: RateLimitError): void {
+function sendRateLimitError(req: express.Request, res: express.Response, err: RateLimitError): void {
+  logAuthSecurityEvent({
+    ip: getClientIp(req),
+    event: 'rate_limited',
+    status: 429,
+    route: req.path,
+  });
   res.setHeader('Retry-After', String(err.retryAfterSeconds));
   res.status(429).json({ error: err.message, retryAfterSeconds: err.retryAfterSeconds });
 }
@@ -181,6 +192,52 @@ async function startServer() {
   app.disable('x-powered-by');
   app.use(express.json({ limit: '2mb' }));
 
+  // Lightweight health check for Docker & load-balancer probes
+  app.get('/api/health', (_req, res) => {
+    res.json({
+      status: 'ok',
+      service: 'runguml-backend',
+      crowdsecEnabled: isCrowdSecEnabled(),
+      timestamp: new Date().toISOString(),
+    });
+  });
+
+  // Internal CrowdSec LAPI bouncer verification endpoint (invoked by Nginx auth_request on /, /api/, and /ws)
+  app.get('/api/internal/crowdsec-check', async (req, res) => {
+    const clientIp = getClientIp(req);
+    const verdict = await checkCrowdSecIp(clientIp);
+    if (verdict.banned) {
+      logAuthSecurityEvent({
+        ip: clientIp,
+        event: 'crowdsec_banned',
+        status: 403,
+        route: String(req.headers['x-original-uri'] || '/'),
+      });
+      res.status(403).json({ error: verdict.reason || 'Access denied by CrowdSec security policy.' });
+      return;
+    }
+    res.status(204).end();
+  });
+
+  // Enforce CrowdSec decisions on direct /api/* requests when CrowdSec LAPI is configured
+  app.use('/api', async (req, res, next) => {
+    if (req.path === '/health' || req.path === '/internal/crowdsec-check') {
+      next();
+      return;
+    }
+    if (!isCrowdSecEnabled()) {
+      next();
+      return;
+    }
+    const clientIp = getClientIp(req);
+    const verdict = await checkCrowdSecIp(clientIp);
+    if (verdict.banned) {
+      res.status(403).json({ error: verdict.reason || 'Access denied by CrowdSec security policy.' });
+      return;
+    }
+    next();
+  });
+
   // Public workspace snapshot (read-only view for immediate exploration)
   app.get('/api/workspace', (_req, res) => {
     res.json({
@@ -262,7 +319,7 @@ async function startServer() {
       checkRateLimit(bucketKey, 6, 'sign-in');
     } catch (err) {
       if (err instanceof RateLimitError) {
-        sendRateLimitError(res, err);
+        sendRateLimitError(req, res, err);
         return;
       }
       throw err;
@@ -280,6 +337,12 @@ async function startServer() {
 
     if (!user || !user.passwordHash || !verifyPassword(password, user.passwordHash)) {
       recordFailedAttempt(bucketKey);
+      logAuthSecurityEvent({
+        ip: getClientIp(req),
+        event: 'login_failed',
+        status: 401,
+        route: '/api/auth/login',
+      });
       res.status(401).json({ error: 'Invalid email or password.' });
       return;
     }
@@ -329,7 +392,7 @@ async function startServer() {
       checkRateLimit(bucketKey, 6, '2FA verification');
     } catch (err) {
       if (err instanceof RateLimitError) {
-        sendRateLimitError(res, err);
+        sendRateLimitError(req, res, err);
         return;
       }
       throw err;
@@ -355,6 +418,12 @@ async function startServer() {
       const check = verifyTotpCode(secret, code, user.totpLastStep ?? -1, 1);
       if (check.replayed) {
         recordFailedAttempt(bucketKey);
+        logAuthSecurityEvent({
+          ip: getClientIp(req),
+          event: 'mfa_replay',
+          status: 401,
+          route: '/api/auth/login/verify-2fa',
+        });
         res.status(401).json({
           error: 'This 6-digit code was already used. Wait for the next 30-second code in your authenticator app.',
         });
@@ -375,6 +444,12 @@ async function startServer() {
 
     if (!verified) {
       recordFailedAttempt(bucketKey);
+      logAuthSecurityEvent({
+        ip: getClientIp(req),
+        event: 'mfa_failed',
+        status: 401,
+        route: '/api/auth/login/verify-2fa',
+      });
       res.status(401).json({
         error: shouldTryRecovery
           ? 'Invalid or already used backup recovery code.'
@@ -438,7 +513,7 @@ async function startServer() {
       checkRateLimit(bucketKey, 6, 'invitation activation');
     } catch (err) {
       if (err instanceof RateLimitError) {
-        sendRateLimitError(res, err);
+        sendRateLimitError(req, res, err);
         return;
       }
       throw err;
@@ -447,6 +522,12 @@ async function startServer() {
     const user = store.findUserByEmail(email);
     if (!user || user.accountStatus !== 'pending_enrollment' || !user.inviteTokenHash) {
       recordFailedAttempt(bucketKey);
+      logAuthSecurityEvent({
+        ip: getClientIp(req),
+        event: 'enroll_failed',
+        status: 400,
+        route: '/api/auth/enroll/start',
+      });
       res.status(400).json({ error: 'Invalid invitation or this account is already activated.' });
       return;
     }
@@ -456,6 +537,12 @@ async function startServer() {
     }
     if (!verifyInviteCodeHash(inviteCode, user.inviteTokenHash)) {
       recordFailedAttempt(bucketKey);
+      logAuthSecurityEvent({
+        ip: getClientIp(req),
+        event: 'enroll_failed',
+        status: 400,
+        route: '/api/auth/enroll/start',
+      });
       res.status(400).json({ error: 'Invalid invite code. Check the 12-character code (XXXX-XXXX-XXXX) and try again.' });
       return;
     }
@@ -505,7 +592,7 @@ async function startServer() {
       checkRateLimit(bucketKey, 6, '2FA activation');
     } catch (err) {
       if (err instanceof RateLimitError) {
-        sendRateLimitError(res, err);
+        sendRateLimitError(req, res, err);
         return;
       }
       throw err;
@@ -526,6 +613,12 @@ async function startServer() {
     const verification = verifyTotpCode(plainSecret, code, -1, 1);
     if (!verification.valid) {
       recordFailedAttempt(bucketKey);
+      logAuthSecurityEvent({
+        ip: getClientIp(req),
+        event: 'mfa_failed',
+        status: 400,
+        route: '/api/auth/enroll/confirm',
+      });
       res.status(400).json({ error: 'Invalid 6-digit code. Scan the QR code again and enter the current authenticator code.' });
       return;
     }
@@ -1382,19 +1475,22 @@ async function startServer() {
     });
   });
 
-  // Mount Vite middleware in dev or static dist in production
+  // Mount Vite middleware in dev or static dist in production (skip when fronted by Nginx container)
+  const serveFrontend = process.env.SERVE_FRONTEND !== 'false';
   if (!IS_PROD) {
     const vite = await createViteServer({
       server: { middlewareMode: true, hmr: false },
       appType: 'spa',
     });
     app.use(vite.middlewares);
-  } else {
+  } else if (serveFrontend) {
     const distDir = path.resolve(process.cwd(), 'dist');
-    app.use(express.static(distDir));
-    app.get('*', (_req, res) => {
-      res.sendFile(path.resolve(distDir, 'index.html'));
-    });
+    if (fs.existsSync(distDir)) {
+      app.use(express.static(distDir));
+      app.get('*', (_req, res) => {
+        res.sendFile(path.resolve(distDir, 'index.html'));
+      });
+    }
   }
 
   server.on('upgrade', (request, socket, head) => {

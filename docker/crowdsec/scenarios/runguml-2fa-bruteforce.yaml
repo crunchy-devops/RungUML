@@ -1,0 +1,13 @@
+# CrowdSec brute-force scenario for rungUML login, 2FA verification, and invite-code guessing
+type: leaky
+name: runguml/auth-2fa-bruteforce
+description: "Detect and ban IPs repeatedly failing rungUML login, TOTP 2FA verification, or invite activation"
+filter: "evt.Meta.log_type == 'runguml_auth_failure' && evt.Meta.auth_event in ['login_failed', 'mfa_failed', 'mfa_replay', 'enroll_failed', 'rate_limited']"
+leakspeed: "30s"
+capacity: 5
+groupby: evt.Meta.source_ip
+blackhole: 5m
+labels:
+  service: runguml
+  type: bruteforce
+  remediation: true

@@ -232,7 +232,7 @@ export const PlantUmlEditor: React.FC<PlantUmlEditorProps> = ({
             autoCapitalize="off"
             autoComplete="off"
             autoCorrect="off"
-            aria-label="PlantUML diagram source editor"
+            aria-label="Diagram source editor"
             className="absolute inset-0 w-full h-full p-3 bg-transparent text-transparent caret-blue-600 dark:caret-blue-400 resize-none outline-none whitespace-pre overflow-auto font-mono text-[13px] leading-[1.6]"
           />
         </div>

@@ -1,0 +1,161 @@
+services:
+  postgres:
+    build:
+      context: ./docker/postgres
+      dockerfile: Dockerfile
+    container_name: runguml-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-runguml}
+      POSTGRES_USER: ${POSTGRES_USER:-runguml}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env before starting}
+    ports:
+      # Bound to loopback only; never expose PostgreSQL publicly
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - runguml_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-runguml} -d ${POSTGRES_DB:-runguml}"]
+      interval: 10s
+      timeout: 5s
+      retries: 8
+      start_period: 20s
+    networks:
+      - runguml_net
+
+  crowdsec:
+    image: crowdsecurity/crowdsec:latest
+    container_name: runguml-crowdsec
+    restart: unless-stopped
+    environment:
+      COLLECTIONS: "${CROWDSEC_COLLECTIONS:-crowdsecurity/nginx crowdsecurity/http-cve crowdsecurity/base-http-scenarios}"
+      BOUNCER_KEY_runguml: ${CROWDSEC_BOUNCER_KEY:?Set CROWDSEC_BOUNCER_KEY in .env before starting}
+      TZ: UTC
+    volumes:
+      # :ro,z ensures compatibility with SELinux Enforcing mode on AlmaLinux 10 as well as Ubuntu
+      - ./docker/crowdsec/acquis.yaml:/etc/crowdsec/acquis.d/runguml.yaml:ro,z
+      - ./docker/crowdsec/parsers/runguml-auth.yaml:/etc/crowdsec/parsers/s01-parse/runguml-auth.yaml:ro,z
+      - ./docker/crowdsec/scenarios/runguml-2fa-bruteforce.yaml:/etc/crowdsec/scenarios/runguml-2fa-bruteforce.yaml:ro,z
+      - runguml_nginx_logs:/var/log/nginx:ro
+      - runguml_auth_logs:/var/log/runguml:ro
+      - runguml_crowdsec_db:/var/lib/crowdsec/data
+      - runguml_crowdsec_config:/etc/crowdsec
+    healthcheck:
+      test: ["CMD-SHELL", "cscli lapi status >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks:
+      - runguml_net
+
+  backend:
+    build:
+      context: .
+      dockerfile: docker/backend/Dockerfile
+    container_name: runguml-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      SERVE_FRONTEND: "false"
+      AUTH_LOG_PATH: /var/log/runguml/auth.log
+      CROWDSEC_LAPI_URL: http://crowdsec:8080
+      CROWDSEC_BOUNCER_KEY: ${CROWDSEC_BOUNCER_KEY:?Set CROWDSEC_BOUNCER_KEY in .env before starting}
+      SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET (32+ chars) in .env before starting}
+      POSTGRES_DSN: "postgres://${POSTGRES_USER:-runguml}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-runguml}?sslmode=disable"
+    volumes:
+      - runguml_data:/app/.data
+      - runguml_auth_logs:/var/log/runguml
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/health >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    networks:
+      - runguml_net
+
+  frontend:
+    build:
+      context: .
+      dockerfile: docker/frontend/Dockerfile
+    container_name: runguml-frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      # Bound to loopback by default since ngrok provides public HTTPS termination
+      - "127.0.0.1:${FRONTEND_PORT:-8080}:8080"
+    volumes:
+      - runguml_nginx_logs:/var/log/nginx
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/healthz >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - runguml_net
+
+  ngrok:
+    image: ngrok/ngrok:latest
+    container_name: runguml-ngrok
+    restart: unless-stopped
+    depends_on:
+      frontend:
+        condition: service_healthy
+    environment:
+      NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN:?Set NGROK_AUTHTOKEN in .env before starting}
+    volumes:
+      - ./docker/ngrok/ngrok.yml:/etc/ngrok.yml:ro,z
+    command:
+      - start
+      - --all
+      - --config=/etc/ngrok.yml
+    ports:
+      # Local ngrok status & tunnel inspection API (loopback only)
+      - "127.0.0.1:${NGROK_INSPECT_PORT:-4040}:4040"
+    networks:
+      - runguml_net
+
+  # Optional Golang core service: start with `docker compose --profile go-core up -d --build`
+  go-backend:
+    profiles:
+      - go-core
+    build:
+      context: .
+      dockerfile: docker/go-backend/Dockerfile
+    container_name: runguml-go-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      POSTGRES_DSN: "postgres://${POSTGRES_USER:-runguml}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-runguml}?sslmode=disable"
+    ports:
+      - "127.0.0.1:${GO_BACKEND_PORT:-8081}:8080"
+    networks:
+      - runguml_net
+
+volumes:
+  runguml_pgdata:
+    driver: local
+  runguml_data:
+    driver: local
+  runguml_nginx_logs:
+    driver: local
+  runguml_auth_logs:
+    driver: local
+  runguml_crowdsec_db:
+    driver: local
+  runguml_crowdsec_config:
+    driver: local
+
+networks:
+  runguml_net:
+    driver: bridge

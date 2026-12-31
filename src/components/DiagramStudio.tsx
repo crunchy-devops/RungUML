@@ -62,7 +62,7 @@ API --> Bus : Publish delta
   activity: `@startuml
 title Release Validation Flow
 start
-:Parse PlantUML Source;
+:Parse Diagram Source;
 if (Syntax Valid?) then (yes)
   :Render Vector SVG;
   :Publish Wordcraft Bundle;
@@ -81,7 +81,7 @@ Approved --> [*]
 @enduml`,
   mindmap: `@startmindmap
 * rungUML Platform
-** PlantUML Engine
+** Diagram Engine
 *** Sequence & Class
 *** Component & Activity
 ** Wordcraft Docs
@@ -405,7 +405,7 @@ export const DiagramStudio: React.FC<DiagramStudioProps> = ({
         </div>
       ) : (
         <div className="flex-1 flex items-center justify-center p-8 text-sm text-slate-500">
-          Create your first PlantUML diagram to start authoring.
+          Create your first diagram to start authoring.
         </div>
       )}
     </div>
