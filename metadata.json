@@ -1,0 +1,6 @@
+{
+  "name": "RungUM",
+  "description": "Collaborative PlantUML diagramming and Wordcraft technical document studio with real-time preview, syntax highlighting, PDF/Markdown export, RBAC, PostgreSQL JSONB document modeling, and agentic developer CLI automation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
